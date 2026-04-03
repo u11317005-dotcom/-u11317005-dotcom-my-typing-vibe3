@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動物 QR Code 挑戰賽</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background-color: #f0f8ff; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .quiz-img { width: 200px; height: 200px; object-fit: cover; border-radius: 10px; margin: 20px 0; border: 3px solid #eee; }
+        #reader { width: 100%; border: 2px solid #333; border-radius: 10px; overflow: hidden; }
+        .status { margin-top: 15px; font-weight: bold; font-size: 1.2rem; }
+        .progress { color: #666; margin-bottom: 10px; }
+        button { padding: 10px 20px; font-size: 1rem; cursor: pointer; background: #4CAF50; color: white; border: none; border-radius: 5px; }
+        .correct { color: #2ecc71; }
+        .wrong { color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>動物 QR Code 挑戰</h1>
+    <div id="game-ui">
+        <div class="progress">第 <span id="current-count">1</span> / 10 題</div>
+        <img id="animal-img" class="quiz-img" src="" alt="請辨識動物">
+        <div class="status" id="feedback">請掃描對應的 QR Code</div>
+        <div id="reader"></div>
+    </div>
+
+    <div id="result-ui" style="display:none;">
+        <h2>恭喜完成！</h2>
+        <p>你已經成功辨識了所有動物。</p>
+        <button onclick="location.reload()">重新挑戰</button>
+    </div>
+</div>
+
+<audio id="audio-player"></audio>
+
+<script>
+    const animals = [
+        { id: "1", name: "狗" },
+        { id: "2", name: "貓" },
+        { id: "3", name: "牛" },
+        { id: "4", name: "羊" }
+    ];
+
+    let quizList = [];
+    let currentIndex = 0;
+    const totalQuestions = 10;
+    let html5QrCode;
+
+    // 初始化遊戲：隨機抽取 10 題
+    function initGame() {
+        for (let i = 0; i < totalQuestions; i++) {
+            const randomAnimal = animals[Math.floor(Math.random() * animals.length)];
+            quizList.push(randomAnimal);
+        }
+        loadQuestion();
+        startScanner();
+    }
+
+    // 載入題目、圖片與音效
+    function loadQuestion() {
+        if (currentIndex >= totalQuestions) {
+            endGame();
+            return;
+        }
+
+        const currentAnimal = quizList[currentIndex];
+        document.getElementById('current-count').innerText = currentIndex + 1;
+        document.getElementById('animal-img').src = `assets/images/${currentAnimal.id}.png`;
+        
+        const audio = document.getElementById('audio-player');
+        audio.src = `assets/audio/${currentAnimal.id}.mp3`;
+        audio.play().catch(e => console.log("等待使用者互動後播放音效"));
+        
+        document.getElementById('feedback').innerText = "請掃描動物的 QR Code";
+        document.getElementById('feedback').className = "status";
+    }
+
+    // 啟動掃描器
+    function startScanner() {
+        html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+    }
+
+    // 掃描成功回呼
+    function onScanSuccess(decodedText) {
+        const targetId = quizList[currentIndex].id;
+
+        // 判斷掃描內容是否與目前題目 ID 一致
+        if (decodedText === targetId) {
+            document.getElementById('feedback').innerText = "正確！太棒了！";
+            document.getElementById('feedback').className = "status correct";
+            
+            // 停頓一秒後下一題
+            html5QrCode.pause();
+            setTimeout(() => {
+                currentIndex++;
+                loadQuestion();
+                html5QrCode.resume();
+            }, 1500);
+        } else {
+            document.getElementById('feedback').innerText = "不對喔，再試試看！";
+            document.getElementById('feedback').className = "status wrong";
+        }
+    }
+
+    function endGame() {
+        document.getElementById('game-ui').style.display = 'none';
+        document.getElementById('result-ui').style.display = 'block';
+        if (html5QrCode) {
+            html5QrCode.stop();
+        }
+    }
+
+    // 啟動
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
